@@ -1003,3 +1003,143 @@ export async function claimSettleWith(
   revalidatePath(`/g/${groupId}`);
   return { ok: true as const, count };
 }
+
+async function requireGroupMember(groupId: string) {
+  const { supabase, user } = await requireUser();
+  const { data: membership } = await supabase
+    .from("group_members")
+    .select("user_id")
+    .eq("group_id", groupId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!membership) return { error: "Not a member of this group." } as const;
+  return { supabase, user };
+}
+
+export async function setDailyBudget(groupId: string, amountCents: number) {
+  const auth = await requireGroupMember(groupId);
+  if ("error" in auth) return auth;
+  const { supabase, user } = auth;
+
+  if (!Number.isFinite(amountCents) || amountCents <= 0) {
+    return { error: "Enter a budget greater than zero." };
+  }
+
+  const { error } = await supabase.from("daily_budgets").upsert(
+    {
+      group_id: groupId,
+      user_id: user.id,
+      amount_cents: Math.round(amountCents),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "group_id,user_id" }
+  );
+  if (error) return { error: error.message };
+
+  revalidatePath(`/g/${groupId}/daily`);
+  return { ok: true as const };
+}
+
+export async function addDailyExpense(
+  groupId: string,
+  input: {
+    title: string;
+    amountCents: number;
+    date: string;
+    notes?: string;
+    billPaths?: string[];
+    items?: Array<{ name: string; amountCents: number }>;
+  }
+) {
+  const auth = await requireGroupMember(groupId);
+  if ("error" in auth) return auth;
+  const { supabase, user } = auth;
+
+  const title = input.title.trim();
+  if (!title) return { error: "Name this expense." };
+  if (!Number.isFinite(input.amountCents) || input.amountCents <= 0) {
+    return { error: "Enter an amount." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    return { error: "Pick a valid date." };
+  }
+
+  const items = (input.items ?? [])
+    .map((item) => ({
+      name: item.name.trim(),
+      amountCents: Math.round(item.amountCents),
+    }))
+    .filter((item) => item.name && item.amountCents >= 0);
+
+  if (items.length > 0) {
+    const itemsTotal = items.reduce((sum, item) => sum + item.amountCents, 0);
+    if (itemsTotal !== Math.round(input.amountCents)) {
+      return { error: "Item amounts must add up to the expense total." };
+    }
+  }
+
+  const { data: expense, error } = await supabase
+    .from("daily_expenses")
+    .insert({
+      group_id: groupId,
+      user_id: user.id,
+      title,
+      amount_cents: Math.round(input.amountCents),
+      date: input.date,
+      notes: input.notes?.trim() || null,
+      bill_paths: input.billPaths ?? [],
+    })
+    .select("id")
+    .single();
+
+  if (error || !expense) {
+    return { error: error?.message ?? "Failed to save expense." };
+  }
+
+  if (items.length > 0) {
+    const { error: itemsError } = await supabase
+      .from("daily_expense_items")
+      .insert(
+        items.map((item, index) => ({
+          expense_id: expense.id,
+          name: item.name,
+          amount_cents: item.amountCents,
+          sort_order: index,
+        }))
+      );
+    if (itemsError) return { error: itemsError.message };
+  }
+
+  revalidatePath(`/g/${groupId}/daily`);
+  return { ok: true as const };
+}
+
+export async function deleteDailyExpense(groupId: string, expenseId: string) {
+  const auth = await requireGroupMember(groupId);
+  if ("error" in auth) return auth;
+  const { supabase, user } = auth;
+
+  const { data: existing } = await supabase
+    .from("daily_expenses")
+    .select("id, bill_paths")
+    .eq("id", expenseId)
+    .eq("group_id", groupId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!existing) return { error: "Expense not found." };
+
+  const { error } = await supabase
+    .from("daily_expenses")
+    .delete()
+    .eq("id", expenseId)
+    .eq("user_id", user.id);
+  if (error) return { error: error.message };
+
+  const billPaths = (existing.bill_paths as string[] | null) ?? [];
+  if (billPaths.length > 0) {
+    await supabase.storage.from("bills").remove(billPaths);
+  }
+
+  revalidatePath(`/g/${groupId}/daily`);
+  return { ok: true as const };
+}

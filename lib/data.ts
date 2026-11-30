@@ -1,6 +1,8 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type {
+  DailyBudgetState,
+  DailyExpense,
   Expense,
   GroupSummary,
   LedgerState,
@@ -218,6 +220,73 @@ export const loadGroupLedger = cache(
       expenses,
       claims,
       currentUserId: user.id,
+    };
+  }
+);
+
+function billPublicUrl(path: string) {
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/bills/${path}`;
+}
+
+export const loadDailyBudgetState = cache(
+  async (groupId: string): Promise<DailyBudgetState | null> => {
+    const supabase = await createClient();
+    const user = await getCurrentUser();
+    if (!user) return null;
+
+    const { data: membership } = await supabase
+      .from("group_members")
+      .select("user_id")
+      .eq("group_id", groupId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!membership) return null;
+
+    const [{ data: budget }, { data: expensesRaw }] = await Promise.all([
+      supabase
+        .from("daily_budgets")
+        .select("amount_cents")
+        .eq("group_id", groupId)
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("daily_expenses")
+        .select("*, daily_expense_items(*)")
+        .eq("group_id", groupId)
+        .eq("user_id", user.id)
+        .order("date", { ascending: false })
+        .order("created_at", { ascending: false }),
+    ]);
+
+    const expenses: DailyExpense[] = (expensesRaw ?? []).map((row) => {
+      const billPaths = (row.bill_paths as string[] | null) ?? [];
+      const itemsRaw = (
+        row.daily_expense_items as Array<Record<string, unknown>> | null
+      ) ?? [];
+      const items = itemsRaw
+        .map((item) => ({
+          id: item.id as string,
+          name: item.name as string,
+          amountCents: item.amount_cents as number,
+          sortOrder: (item.sort_order as number) ?? 0,
+        }))
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+      return {
+        id: row.id as string,
+        title: row.title as string,
+        amountCents: row.amount_cents as number,
+        date: row.date as string,
+        notes: (row.notes as string | null) ?? undefined,
+        billPaths,
+        billUrls: billPaths.map(billPublicUrl),
+        items,
+        createdAt: String(row.created_at),
+      };
+    });
+
+    return {
+      budgetCents: budget?.amount_cents ?? null,
+      expenses,
     };
   }
 );

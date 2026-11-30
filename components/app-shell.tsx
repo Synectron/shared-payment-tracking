@@ -11,6 +11,7 @@ import {
   ReceiptIcon,
   UserRoundIcon,
   UsersIcon,
+  WalletIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +49,7 @@ export function AppShell({
   useEffect(() => {
     for (const href of [
       `/g/${groupId}`,
+      `/g/${groupId}/daily`,
       `/g/${groupId}/expenses`,
       `/g/${groupId}/cards`,
       `/g/${groupId}/people`,
@@ -58,7 +60,17 @@ export function AppShell({
   }, [groupId, router]);
 
   const nav = [
-    { href: `/g/${groupId}`, label: "Home", icon: LayoutDashboardIcon, exact: true },
+    {
+      href: `/g/${groupId}`,
+      label: "Home",
+      icon: LayoutDashboardIcon,
+      exact: true,
+    },
+    {
+      href: `/g/${groupId}/daily`,
+      label: "Daily",
+      icon: WalletIcon,
+    },
     {
       href: `/g/${groupId}/expenses`,
       label: "Spends",
@@ -104,7 +116,7 @@ export function AppShell({
                     active
                       ? "bg-muted font-medium text-foreground"
                       : "text-muted-foreground hover:text-foreground",
-                    navigating && "opacity-70"
+                    navigating && "opacity-70",
                   )}
                 >
                   {item.label}
@@ -168,7 +180,7 @@ export function AppShell({
         <div
           className={cn(
             "transition-opacity duration-150",
-            tabNavigating && "opacity-60"
+            tabNavigating && "opacity-60",
           )}
         >
           {children}
@@ -182,7 +194,7 @@ export function AppShell({
       <SiteFooter className="pb-20 md:pb-0" />
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        <div className="grid grid-cols-6 px-1 py-1">
+        <div className="flex gap-0.5 overflow-x-auto px-1 py-1">
           {nav.map((item) => {
             const active = item.exact
               ? pathname === item.href
@@ -198,9 +210,9 @@ export function AppShell({
                   if (!active) setPendingHref(item.href);
                 }}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] transition-opacity",
+                  "flex min-w-[3.25rem] flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] transition-opacity",
                   active ? "text-foreground" : "text-muted-foreground",
-                  navigating && "opacity-70"
+                  navigating && "opacity-70",
                 )}
               >
                 <Icon className="size-4" />
@@ -211,7 +223,7 @@ export function AppShell({
           <button
             type="button"
             onClick={openAddExpense}
-            className="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] text-foreground"
+            className="flex min-w-[3.25rem] flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] text-foreground"
           >
             <span className="grid size-5 place-items-center rounded-full bg-primary text-primary-foreground">
               <PlusIcon className="size-3" />

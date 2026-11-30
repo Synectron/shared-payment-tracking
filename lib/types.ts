@@ -82,6 +82,30 @@ export type Expense = {
   createdAt: string;
 };
 
+export type DailyExpenseItem = {
+  id: string;
+  name: string;
+  amountCents: number;
+  sortOrder: number;
+};
+
+export type DailyExpense = {
+  id: string;
+  title: string;
+  amountCents: number;
+  date: string;
+  notes?: string;
+  billPaths: string[];
+  billUrls: string[];
+  items: DailyExpenseItem[];
+  createdAt: string;
+};
+
+export type DailyBudgetState = {
+  budgetCents: number | null;
+  expenses: DailyExpense[];
+};
+
 export type GroupSummary = {
   id: string;
   name: string;
