@@ -15,7 +15,15 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#1f5c4d",
     lang: "en",
     categories: ["finance", "productivity"],
+    // Flip prefer_related_applications to true after the Play listing is live.
     prefer_related_applications: false,
+    related_applications: [
+      {
+        platform: "play",
+        id: "com.opuskiln.settora",
+        url: "https://play.google.com/store/apps/details?id=com.opuskiln.settora",
+      },
+    ],
     icons: [
       {
         src: "/icons/icon-192.png",

@@ -1,0 +1,31 @@
+# Local signing material — never commit
+android.keystore
+*.keystore
+*.jks
+*.p12
+keystore.pass
+key.pass
+*.passwd
+passwords.txt
+
+# Bubblewrap / Android build output
+app/
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+manifest-checksum.txt
+
+# JDK / Android SDK downloads Bubblewrap may unpack
+decompressed/
+.jdk/
+android_sdk/
+
+# IDE
+.idea/
+*.iml
+.DS_Store

@@ -257,6 +257,15 @@ function PreferencesCard() {
             Install Settora on your phone or desktop for one-tap access.
           </p>
           <PwaInstallButton />
+          <p className="text-xs text-muted-foreground">
+            <Link href="/privacy" className="underline-offset-2 hover:underline">
+              Privacy
+            </Link>
+            {" · "}
+            <Link href="/terms" className="underline-offset-2 hover:underline">
+              Terms
+            </Link>
+          </p>
         </div>
       </CardContent>
     </Card>

@@ -1,0 +1,40 @@
+{
+  "packageId": "com.opuskiln.settora",
+  "host": "settora.opuskiln.com",
+  "name": "Settora",
+  "launcherName": "Settora",
+  "display": "standalone",
+  "themeColor": "#1F5C4D",
+  "themeColorDark": "#1F5C4D",
+  "navigationColor": "#1F5C4D",
+  "navigationColorDark": "#1F5C4D",
+  "navigationDividerColor": "#1F5C4D",
+  "navigationDividerColorDark": "#1F5C4D",
+  "backgroundColor": "#F4F0E6",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://settora.opuskiln.com/icons/icon-512.png",
+  "maskableIconUrl": "https://settora.opuskiln.com/icons/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "settora"
+  },
+  "appVersionName": "1",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://settora.opuskiln.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://settora.opuskiln.com/",
+  "minSdkVersion": 21,
+  "orientation": "portrait",
+  "fingerprints": []
+}

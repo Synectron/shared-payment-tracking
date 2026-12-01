@@ -6,7 +6,12 @@
     "dev": "next dev --port 43123",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "play:doctor": "node scripts/play-doctor.mjs",
+    "play:keystore": "node scripts/play-keystore.mjs",
+    "play:fingerprint": "node scripts/play-keystore.mjs --print-only",
+    "play:init": "node scripts/play-init.mjs",
+    "play:build": "node scripts/play-build.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

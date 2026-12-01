@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 export function SiteFooter({ className }: { className?: string }) {
@@ -8,7 +9,7 @@ export function SiteFooter({ className }: { className?: string }) {
         className
       )}
     >
-      <div className="mx-auto flex max-w-5xl flex-col items-center justify-center gap-2 px-4 py-5 text-center sm:flex-row sm:gap-3">
+      <div className="mx-auto flex max-w-5xl flex-col items-center justify-center gap-2 px-4 py-5 text-center sm:flex-row sm:flex-wrap sm:gap-x-3 sm:gap-y-1">
         <span
           className="inline-block size-2 shrink-0 rounded-full bg-primary/40 ring-2 ring-primary/15"
           aria-hidden
@@ -26,6 +27,20 @@ export function SiteFooter({ className }: { className?: string }) {
           {" · "}
           made with love by{" "}
           <span className="font-medium text-primary/75">Shubham</span>
+          {" · "}
+          <Link
+            href="/privacy"
+            className="font-medium text-primary/75 underline-offset-2 hover:underline"
+          >
+            Privacy
+          </Link>
+          {" · "}
+          <Link
+            href="/terms"
+            className="font-medium text-primary/75 underline-offset-2 hover:underline"
+          >
+            Terms
+          </Link>
         </p>
       </div>
     </footer>
