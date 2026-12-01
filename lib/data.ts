@@ -53,9 +53,7 @@ export const listMyGroups = cache(async (): Promise<GroupSummary[]> => {
 
   const { data: memberships } = await supabase
     .from("group_members")
-    .select(
-      "group_id, groups(id, name, invite_code, currency, created_by)"
-    )
+    .select("group_id, groups(id, name, invite_code, currency, created_by)")
     .eq("user_id", user.id);
 
   return (memberships ?? [])
@@ -107,7 +105,7 @@ export const loadGroupLedger = cache(
       supabase
         .from("group_members")
         .select(
-          "user_id, profiles(id, display_name, color, email, upi_id, phone)"
+          "user_id, profiles(id, display_name, color, email, upi_id, phone)",
         )
         .eq("group_id", groupId),
       supabase
@@ -158,7 +156,7 @@ export const loadGroupLedger = cache(
       const billPaths = (e.bill_paths as string[] | null) ?? [];
       const billUrls = billPaths.map(
         (path) =>
-          `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/bills/${path}`
+          `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/bills/${path}`,
       );
       return {
         id: e.id,
@@ -184,7 +182,7 @@ export const loadGroupLedger = cache(
             status: s.status as ShareStatus,
             paidAt: (s.paid_at as string | null) ?? undefined,
             repaidWith: (s.repaid_with as RepayMethod | null) ?? undefined,
-          })
+          }),
         ),
       };
     });
@@ -221,7 +219,7 @@ export const loadGroupLedger = cache(
       claims,
       currentUserId: user.id,
     };
-  }
+  },
 );
 
 function billPublicUrl(path: string) {
@@ -247,22 +245,20 @@ export const loadDailyBudgetState = cache(
         .from("daily_budgets")
         .select("amount_cents")
         .eq("group_id", groupId)
-        .eq("user_id", user.id)
         .maybeSingle(),
       supabase
         .from("daily_expenses")
         .select("*, daily_expense_items(*)")
         .eq("group_id", groupId)
-        .eq("user_id", user.id)
         .order("date", { ascending: false })
         .order("created_at", { ascending: false }),
     ]);
 
     const expenses: DailyExpense[] = (expensesRaw ?? []).map((row) => {
       const billPaths = (row.bill_paths as string[] | null) ?? [];
-      const itemsRaw = (
-        row.daily_expense_items as Array<Record<string, unknown>> | null
-      ) ?? [];
+      const itemsRaw =
+        (row.daily_expense_items as Array<Record<string, unknown>> | null) ??
+        [];
       const items = itemsRaw
         .map((item) => ({
           id: item.id as string,
@@ -277,6 +273,7 @@ export const loadDailyBudgetState = cache(
         amountCents: row.amount_cents as number,
         date: row.date as string,
         notes: (row.notes as string | null) ?? undefined,
+        createdById: row.user_id as string,
         billPaths,
         billUrls: billPaths.map(billPublicUrl),
         items,
@@ -288,5 +285,5 @@ export const loadDailyBudgetState = cache(
       budgetCents: budget?.amount_cents ?? null,
       expenses,
     };
-  }
+  },
 );

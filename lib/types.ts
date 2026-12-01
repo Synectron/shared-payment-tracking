@@ -95,6 +95,7 @@ export type DailyExpense = {
   amountCents: number;
   date: string;
   notes?: string;
+  createdById: string;
   billPaths: string[];
   billUrls: string[];
   items: DailyExpenseItem[];

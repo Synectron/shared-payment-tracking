@@ -53,7 +53,9 @@ export async function ensureProfile() {
 }
 
 export async function signInWithMagicLink(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   const next = String(formData.get("next") ?? "/");
   if (!email) return { error: "Enter your email." };
 
@@ -129,12 +131,14 @@ function authCallbackLink(hashedToken: string, type: string, next: string) {
 
 function canSendOwnAuthEmail() {
   return Boolean(
-    process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.RESEND_API_KEY
+    process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.RESEND_API_KEY,
   );
 }
 
 export async function signInWithPassword(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   const password = String(formData.get("password") ?? "");
   if (!email || !password) return { error: "Enter your email and password." };
 
@@ -142,7 +146,9 @@ export async function signInWithPassword(formData: FormData) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     if (/confirm/i.test(error.message)) {
-      return { error: "Confirm your email first. Check your inbox for the link." };
+      return {
+        error: "Confirm your email first. Check your inbox for the link.",
+      };
     }
     return {
       error:
@@ -154,7 +160,9 @@ export async function signInWithPassword(formData: FormData) {
 }
 
 export async function signUpWithPassword(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   const password = String(formData.get("password") ?? "");
   const displayName = String(formData.get("name") ?? "").trim();
   const next = safeNext(formData.get("next"));
@@ -188,12 +196,15 @@ export async function signUpWithPassword(formData: FormData) {
         };
       }
       const hashedToken = data.properties?.hashed_token;
-      if (!hashedToken) return { error: "Could not create a confirmation link." };
+      if (!hashedToken)
+        return { error: "Could not create a confirmation link." };
 
       const mailed = await sendEmail({
         to: email,
         subject: "Confirm your Settora account",
-        html: confirmSignupEmailHtml(authCallbackLink(hashedToken, "signup", next)),
+        html: confirmSignupEmailHtml(
+          authCallbackLink(hashedToken, "signup", next),
+        ),
         text: confirmSignupEmailText(),
       });
       if (mailed.error) return { error: mailed.error };
@@ -227,7 +238,9 @@ export async function signUpWithPassword(formData: FormData) {
 }
 
 export async function requestPasswordReset(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   if (!email) return { error: "Enter your email." };
   const next = "/auth/reset";
 
@@ -245,7 +258,9 @@ export async function requestPasswordReset(formData: FormData) {
       const mailed = await sendEmail({
         to: email,
         subject: "Set your Settora password",
-        html: resetPasswordEmailHtml(authCallbackLink(hashedToken, "recovery", next)),
+        html: resetPasswordEmailHtml(
+          authCallbackLink(hashedToken, "recovery", next),
+        ),
         text: resetPasswordEmailText(),
       });
       if (mailed.error) return { error: mailed.error };
@@ -291,7 +306,9 @@ function normalizePaymentContact(formData: FormData) {
 }
 
 export async function updateProfile(formData: FormData) {
-  const name = String(formData.get("name") ?? "").trim().slice(0, 40);
+  const name = String(formData.get("name") ?? "")
+    .trim()
+    .slice(0, 40);
   if (!name) return { error: "Enter your name." };
   const { upiId, phone } = normalizePaymentContact(formData);
   const { supabase, user } = await requireUser();
@@ -435,8 +452,7 @@ export async function deleteGroup(groupId: string) {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  const isOwner =
-    group.created_by === user.id || membership?.role === "owner";
+  const isOwner = group.created_by === user.id || membership?.role === "owner";
   if (!isOwner) return { error: "Only the group owner can delete this group." };
 
   // Prefer RPC (ordered deletes + auth). Fall back to admin cascade if RPC missing.
@@ -521,7 +537,7 @@ export async function addPaymentSource(
     ownerId?: string;
     last4?: string;
     provider?: string;
-  }
+  },
 ) {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("payment_sources").insert({
@@ -552,15 +568,14 @@ export async function addExpense(
     shareMode?: "assigned" | "open";
     /** Goes on the group's monthly tab: whole group, equal split, due month end */
     onTab?: boolean;
-  }
+  },
 ) {
   const { supabase, user } = await requireUser();
   // Creator of the spend is always the receiver / approver
   const paidById = user.id;
   const onTab = Boolean(input.onTab);
 
-  const shareMode =
-    onTab || input.shareMode !== "open" ? "assigned" : "open";
+  const shareMode = onTab || input.shareMode !== "open" ? "assigned" : "open";
   const dueDate = onTab
     ? monthRange(monthKeyFromIso(input.date)).end
     : input.dueDate;
@@ -576,7 +591,8 @@ export async function addExpense(
   if (!splitWith.includes(paidById)) {
     splitWith = [...splitWith, paidById];
   }
-  if (splitWith.length === 0) return { error: "Split with at least one person." };
+  if (splitWith.length === 0)
+    return { error: "Split with at least one person." };
 
   const { data: expense, error } = await supabase
     .from("expenses")
@@ -641,7 +657,7 @@ export async function addExpense(
 /** Member declares their own share amount on an open bill (awaits approval). */
 export async function declareShareAmount(
   groupId: string,
-  input: { expenseId: string; amountCents: number }
+  input: { expenseId: string; amountCents: number },
 ) {
   const { supabase, user } = await requireUser();
 
@@ -698,7 +714,7 @@ export async function declareShareAmount(
 /** Group owner or bill creator approves a self-declared share amount. */
 export async function approveShareAmount(
   groupId: string,
-  input: { expenseId: string; personId: string }
+  input: { expenseId: string; personId: string },
 ) {
   const { supabase, user } = await requireUser();
 
@@ -727,11 +743,12 @@ export async function approveShareAmount(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  const isOwner =
-    group?.created_by === user.id || membership?.role === "owner";
+  const isOwner = group?.created_by === user.id || membership?.role === "owner";
   const isBillCreator = expense.paid_by_id === user.id;
   if (!isOwner && !isBillCreator) {
-    return { error: "Only the group owner or bill creator can approve shares." };
+    return {
+      error: "Only the group owner or bill creator can approve shares.",
+    };
   }
 
   const { data: share } = await supabase
@@ -761,7 +778,7 @@ export async function approveShareAmount(
 /** Reject a self-declared share; member can declare again. */
 export async function rejectShareAmount(
   groupId: string,
-  input: { expenseId: string; personId: string }
+  input: { expenseId: string; personId: string },
 ) {
   const { supabase, user } = await requireUser();
 
@@ -790,8 +807,7 @@ export async function rejectShareAmount(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  const isOwner =
-    group?.created_by === user.id || membership?.role === "owner";
+  const isOwner = group?.created_by === user.id || membership?.role === "owner";
   const isBillCreator = expense.paid_by_id === user.id;
   if (!isOwner && !isBillCreator) {
     return { error: "Only the group owner or bill creator can reject shares." };
@@ -820,7 +836,7 @@ export async function rejectShareAmount(
 
 export async function claimPayment(
   groupId: string,
-  input: { expenseId: string; personId: string; method: RepayMethod }
+  input: { expenseId: string; personId: string; method: RepayMethod },
 ) {
   const { supabase, user } = await requireUser();
 
@@ -861,7 +877,7 @@ export async function claimPayment(
 
 export async function approveClaim(
   groupId: string,
-  input: { expenseId: string; personId: string }
+  input: { expenseId: string; personId: string },
 ) {
   const { supabase, user } = await requireUser();
 
@@ -911,7 +927,7 @@ export async function approveClaim(
 
 export async function rejectClaim(
   groupId: string,
-  input: { expenseId: string; personId: string }
+  input: { expenseId: string; personId: string },
 ) {
   const { supabase, user } = await requireUser();
 
@@ -962,7 +978,7 @@ export async function claimSettleWith(
   otherId: string,
   method: RepayMethod,
   monthKey?: string,
-  tabOnly?: boolean
+  tabOnly?: boolean,
 ) {
   const { supabase, user } = await requireUser();
 
@@ -1032,7 +1048,7 @@ export async function setDailyBudget(groupId: string, amountCents: number) {
       amount_cents: Math.round(amountCents),
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "group_id,user_id" }
+    { onConflict: "group_id" },
   );
   if (error) return { error: error.message };
 
@@ -1049,7 +1065,7 @@ export async function addDailyExpense(
     notes?: string;
     billPaths?: string[];
     items?: Array<{ name: string; amountCents: number }>;
-  }
+  },
 ) {
   const auth = await requireGroupMember(groupId);
   if ("error" in auth) return auth;
@@ -1105,7 +1121,7 @@ export async function addDailyExpense(
           name: item.name,
           amount_cents: item.amountCents,
           sort_order: index,
-        }))
+        })),
       );
     if (itemsError) return { error: itemsError.message };
   }
@@ -1117,14 +1133,13 @@ export async function addDailyExpense(
 export async function deleteDailyExpense(groupId: string, expenseId: string) {
   const auth = await requireGroupMember(groupId);
   if ("error" in auth) return auth;
-  const { supabase, user } = auth;
+  const { supabase } = auth;
 
   const { data: existing } = await supabase
     .from("daily_expenses")
     .select("id, bill_paths")
     .eq("id", expenseId)
     .eq("group_id", groupId)
-    .eq("user_id", user.id)
     .maybeSingle();
   if (!existing) return { error: "Expense not found." };
 
@@ -1132,7 +1147,7 @@ export async function deleteDailyExpense(groupId: string, expenseId: string) {
     .from("daily_expenses")
     .delete()
     .eq("id", expenseId)
-    .eq("user_id", user.id);
+    .eq("group_id", groupId);
   if (error) return { error: error.message };
 
   const billPaths = (existing.bill_paths as string[] | null) ?? [];

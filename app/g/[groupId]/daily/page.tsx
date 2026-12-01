@@ -19,6 +19,8 @@ export default async function DailyExpensesPage({
     <DailyExpensesView
       groupId={groupId}
       currency={ledger.currency}
+      people={ledger.people}
+      currentUserId={ledger.currentUserId}
       initial={daily}
     />
   );

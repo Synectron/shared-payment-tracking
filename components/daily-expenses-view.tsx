@@ -29,8 +29,9 @@ import {
   isoDate,
   parseMoneyToCents,
 } from "@/lib/money";
+import { PersonAvatar } from "@/components/person-avatar";
 import { todayInTz } from "@/lib/month";
-import type { DailyBudgetState, DailyExpense } from "@/lib/types";
+import type { DailyBudgetState, DailyExpense, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const MAX_BILLS = 10;
@@ -41,10 +42,14 @@ type LineItemDraft = { name: string; amount: string };
 export function DailyExpensesView({
   groupId,
   currency,
+  people,
+  currentUserId,
   initial,
 }: {
   groupId: string;
   currency: string;
+  people: Person[];
+  currentUserId: string;
   initial: DailyBudgetState;
 }) {
   const router = useRouter();
@@ -97,8 +102,8 @@ export function DailyExpensesView({
             Daily expenses
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Set a daily budget, log what you spend, and attach bills. Each item
-            reduces what&apos;s left for the day.
+            Shared group tracker — one daily budget, everyone can log spends and
+            bills. No splits; just what the group spent today.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -213,8 +218,8 @@ export function DailyExpensesView({
           <div className="rounded-xl border border-dashed px-4 py-10 text-center space-y-2">
             <p className="font-medium">Set a daily budget to start</p>
             <p className="text-sm text-muted-foreground">
-              Pick how much you want to spend each day, then log items and bills
-              as you go.
+              Pick a shared daily budget for the group, then anyone can log
+              spends and bills against it.
             </p>
             <Button size="sm" onClick={() => setBudgetOpen(true)}>
               Set budget
@@ -233,70 +238,81 @@ export function DailyExpensesView({
           </div>
         ) : (
           <ul className="grid gap-3">
-            {dayExpenses.map((expense) => (
-              <li
-                key={expense.id}
-                className="rounded-xl border px-4 py-3 space-y-2"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium truncate">{expense.title}</p>
-                    {expense.notes ? (
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {expense.notes}
+            {dayExpenses.map((expense) => {
+              const loggedBy = people.find((p) => p.id === expense.createdById);
+              const byYou = expense.createdById === currentUserId;
+              return (
+                <li
+                  key={expense.id}
+                  className="rounded-xl border px-4 py-3 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex items-start gap-2">
+                      <PersonAvatar person={loggedBy} size="sm" />
+                      <div className="min-w-0">
+                        <p className="font-medium truncate">{expense.title}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Logged by{" "}
+                          {byYou ? "you" : (loggedBy?.name ?? "member")}
+                        </p>
+                        {expense.notes ? (
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {expense.notes}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <p className="font-heading text-base tabular-nums">
+                        {formatMoney(expense.amountCents, currency)}
                       </p>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <p className="font-heading text-base tabular-nums">
-                      {formatMoney(expense.amountCents, currency)}
-                    </p>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      onClick={() => removeExpense(expense)}
-                      aria-label={`Delete ${expense.title}`}
-                    >
-                      <Trash2Icon className="size-3.5" />
-                    </Button>
-                  </div>
-                </div>
-
-                {expense.items.length > 0 ? (
-                  <ul className="rounded-lg bg-muted/60 px-3 py-2 text-xs space-y-1">
-                    {expense.items.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex justify-between gap-2 tabular-nums"
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => removeExpense(expense)}
+                        aria-label={`Delete ${expense.title}`}
                       >
-                        <span className="truncate text-muted-foreground">
-                          {item.name}
-                        </span>
-                        <span>{formatMoney(item.amountCents, currency)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-
-                {expense.billUrls.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {expense.billUrls.map((url, index) => (
-                      <a
-                        key={`${expense.id}-${index}`}
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        {expense.billUrls.length === 1
-                          ? "View bill"
-                          : `Bill ${index + 1}`}
-                      </a>
-                    ))}
+                        <Trash2Icon className="size-3.5" />
+                      </Button>
+                    </div>
                   </div>
-                ) : null}
-              </li>
-            ))}
+
+                  {expense.items.length > 0 ? (
+                    <ul className="rounded-lg bg-muted/60 px-3 py-2 text-xs space-y-1">
+                      {expense.items.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex justify-between gap-2 tabular-nums"
+                        >
+                          <span className="truncate text-muted-foreground">
+                            {item.name}
+                          </span>
+                          <span>{formatMoney(item.amountCents, currency)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+
+                  {expense.billUrls.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {expense.billUrls.map((url, index) => (
+                        <a
+                          key={`${expense.id}-${index}`}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          {expense.billUrls.length === 1
+                            ? "View bill"
+                            : `Bill ${index + 1}`}
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -387,10 +403,10 @@ function SetBudgetDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Daily budget</DialogTitle>
+          <DialogTitle>Group daily budget</DialogTitle>
           <DialogDescription>
-            How much can you spend each day? Expenses for a day reduce this
-            amount.
+            Shared allowance for the whole group each day. Anyone&apos;s logged
+            spends reduce what&apos;s left.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
@@ -618,8 +634,8 @@ function AddDailyExpenseForm({
       <DialogHeader>
         <DialogTitle>Add daily expense</DialogTitle>
         <DialogDescription>
-          Log an expense against your daily budget. Optionally break it into
-          items and upload the bill.
+          Log a spend on the group&apos;s shared daily tracker. Optionally break
+          it into items and upload the bill.
           {remainingCents != null ? (
             <>
               {" "}
