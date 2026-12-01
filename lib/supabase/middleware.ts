@@ -33,6 +33,9 @@ export async function updateSession(request: NextRequest) {
   const isPublic =
     path === "/robots.txt" ||
     path === "/sitemap.xml" ||
+    path === "/privacy" ||
+    path === "/terms" ||
+    path.startsWith("/.well-known/") ||
     path.startsWith("/login") ||
     path.startsWith("/auth") ||
     path.startsWith("/join");

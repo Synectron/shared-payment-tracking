@@ -19,21 +19,21 @@ if (!existsSync(manifest)) {
 console.log("Running Bubblewrap update in android-twa/ …");
 const result = spawnSync(
   "npx",
-  ["--yes", "@bubblewrap/cli", "update", "--skipVersionCheck"],
+  ["--yes", "@bubblewrap/cli", "update", "--skipVersionUpgrade"],
   {
     cwd: dir,
     stdio: "inherit",
     shell: true,
-  }
+  },
 );
 
 if (result.status !== 0) {
   console.error("");
   console.error(
-    "Bubblewrap update failed. Ensure JDK 17+ is installed, then retry."
+    "Bubblewrap update failed. Ensure JDK 17+ is installed, then retry.",
   );
   console.error(
-    "First-time setup may prompt for Android SDK / JDK paths — accept licenses."
+    "First-time setup may prompt for Android SDK / JDK paths — accept licenses.",
   );
   process.exit(result.status || 1);
 }
