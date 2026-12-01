@@ -14,6 +14,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { updatePaymentContact } from "@/lib/actions";
 import { useLedger } from "@/lib/ledger-store";
@@ -41,7 +48,7 @@ const SPEND_TYPES: { value: SpendType; label: string; hint: string }[] = [
   {
     value: "open",
     label: "Members add shares",
-    hint: "Each person declares their amount; you or the owner approve",
+    hint: "Each person declares their amount; the payer or owner approve",
   },
   {
     value: "tab",
@@ -81,6 +88,7 @@ function AddExpenseForm({
   const { state, addExpense, currentUser } = useLedger();
 
   const [spendType, setSpendType] = useState<SpendType>(initialType);
+  const [paidById, setPaidById] = useState(state.currentUserId);
   const [upiId, setUpiId] = useState(currentUser?.upiId ?? "");
   const [phone, setPhone] = useState(currentUser?.phone ?? "");
   const [title, setTitle] = useState("");
@@ -88,7 +96,7 @@ function AddExpenseForm({
   const [date, setDate] = useState(isoDate(0));
   const [dueDate, setDueDate] = useState(isoDate(7));
   const [splitWith, setSplitWith] = useState<string[]>(
-    state.people.map((p) => p.id)
+    state.people.map((p) => p.id),
   );
   const [notes, setNotes] = useState("");
   const [billFiles, setBillFiles] = useState<File[]>([]);
@@ -100,6 +108,8 @@ function AddExpenseForm({
   const tabMonth = monthKeyFromIso(date || isoDate(0));
   const effectiveShareMode = shareMode;
   const effectiveSplitWith = isTab ? state.people.map((p) => p.id) : splitWith;
+  const paidBy = state.people.find((p) => p.id === paidById);
+  const iPaid = paidById === state.currentUserId;
 
   const preview = useMemo(() => {
     if (effectiveShareMode === "open") return null;
@@ -122,7 +132,7 @@ function AddExpenseForm({
       setError(
         `${tooBig.map((f) => f.name).join(", ")} ${
           tooBig.length === 1 ? "is" : "are"
-        } over 10 MB.`
+        } over 10 MB.`,
       );
     } else if (files.length > room) {
       setError(`You can attach up to ${MAX_BILLS} files.`);
@@ -139,11 +149,18 @@ function AddExpenseForm({
   }
 
   function toggleSplit(id: string) {
-    if (id === state.currentUserId) return;
+    if (id === paidById) return;
     setSplitWith((current) =>
       current.includes(id)
         ? current.filter((item) => item !== id)
-        : [...current, id]
+        : [...current, id],
+    );
+  }
+
+  function choosePaidBy(id: string) {
+    setPaidById(id);
+    setSplitWith((current) =>
+      current.includes(id) ? current : [...current, id],
     );
   }
 
@@ -154,7 +171,7 @@ function AddExpenseForm({
       setError(
         isTab
           ? "Name this spend (e.g. groceries, dinner)."
-          : "Name this spend (e.g. Saturday party)."
+          : "Name this spend (e.g. Saturday party).",
       );
       return;
     }
@@ -162,25 +179,37 @@ function AddExpenseForm({
       setError("Enter an amount.");
       return;
     }
+    if (!paidById) {
+      setError("Pick who paid for this.");
+      return;
+    }
     if (effectiveSplitWith.length === 0) {
-      setError("Include at least yourself in the split.");
+      setError("Include at least one person in the split.");
+      return;
+    }
+    if (isTab && state.people.length < 2) {
+      setError(
+        "Invite at least one friend before putting spends on the monthly tab.",
+      );
       return;
     }
     setSaving(true);
     setError("");
-    const contactChanged =
-      upiId.trim() !== (currentUser?.upiId ?? "") ||
-      phone.trim() !== (currentUser?.phone ?? "");
-    if (contactChanged) {
-      const formData = new FormData();
-      formData.set("group_id", state.groupId);
-      formData.set("upi_id", upiId);
-      formData.set("phone", phone);
-      const result = await updatePaymentContact(formData);
-      if (result.error) {
-        setSaving(false);
-        setError(result.error);
-        return;
+    if (iPaid) {
+      const contactChanged =
+        upiId.trim() !== (currentUser?.upiId ?? "") ||
+        phone.trim() !== (currentUser?.phone ?? "");
+      if (contactChanged) {
+        const formData = new FormData();
+        formData.set("group_id", state.groupId);
+        formData.set("upi_id", upiId);
+        formData.set("phone", phone);
+        const result = await updatePaymentContact(formData);
+        if (result.error) {
+          setSaving(false);
+          setError(result.error);
+          return;
+        }
       }
     }
     const err = await addExpense({
@@ -189,6 +218,7 @@ function AddExpenseForm({
       date,
       dueDate: isTab ? monthRange(tabMonth).end : dueDate,
       notes,
+      paidById,
       splitWith: effectiveSplitWith,
       billFiles,
       shareMode: effectiveShareMode,
@@ -207,79 +237,114 @@ function AddExpenseForm({
       <DialogHeader>
         <DialogTitle>{isTab ? "Add to monthly tab" : "New spend"}</DialogTitle>
         <DialogDescription>
-          You paid, so you create the spend and approve paybacks. Split it now,
-          let members add their own shares, or put it on the group&apos;s
-          monthly tab. Attach bills or receipts if you have them.
+          Log what was spent, pick who paid (they approve paybacks), then split
+          it equally, let members add shares, or put it on the monthly tab.
         </DialogDescription>
       </DialogHeader>
 
       <div className="grid gap-3">
-        <div className="grid gap-2 rounded-lg border border-border p-3">
-          <div>
-            <Label>Your payment info</Label>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Friends pay{" "}
-              <span className="font-medium text-foreground">
-                {currentUser?.name ?? "you"}
-              </span>{" "}
-              back here. Changes are saved to your profile.
-            </p>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div className="grid gap-1">
-              <Label htmlFor="spend-upi" className="text-xs font-normal">
-                UPI ID
-              </Label>
-              <Input
-                id="spend-upi"
-                value={upiId}
-                onChange={(event) => setUpiId(event.target.value)}
-                placeholder="name@okaxis"
-                autoComplete="off"
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="spend-phone" className="text-xs font-normal">
-                Phone
-              </Label>
-              <Input
-                id="spend-phone"
-                type="tel"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                placeholder="+91…"
-                autoComplete="tel"
-              />
-            </div>
-          </div>
-          {!upiId.trim() && !phone.trim() ? (
-            <p className="text-xs text-muted-foreground">
-              Add at least one so people know where to send your share.
-            </p>
-          ) : null}
+        <div className="grid gap-1.5">
+          <Label htmlFor="paid-by">Who paid?</Label>
+          <Select value={paidById} onValueChange={choosePaidBy}>
+            <SelectTrigger id="paid-by" className="w-full">
+              <SelectValue placeholder="Pick who paid" />
+            </SelectTrigger>
+            <SelectContent>
+              {state.people.map((person) => (
+                <SelectItem key={person.id} value={person.id}>
+                  {person.name}
+                  {person.id === state.currentUserId ? " · you" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            {paidBy?.name ?? "They"} covered the bill and will approve paybacks.
+          </p>
         </div>
+
+        {iPaid ? (
+          <div className="grid gap-2 rounded-lg border border-border p-3">
+            <div>
+              <Label>Your payment info</Label>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Friends pay you back here. Changes are saved to your profile.
+              </p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-1">
+                <Label htmlFor="spend-upi" className="text-xs font-normal">
+                  UPI ID
+                </Label>
+                <Input
+                  id="spend-upi"
+                  value={upiId}
+                  onChange={(event) => setUpiId(event.target.value)}
+                  placeholder="name@okaxis"
+                  autoComplete="off"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor="spend-phone" className="text-xs font-normal">
+                  Phone
+                </Label>
+                <Input
+                  id="spend-phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  placeholder="+91…"
+                  autoComplete="tel"
+                />
+              </div>
+            </div>
+            {!upiId.trim() && !phone.trim() ? (
+              <p className="text-xs text-muted-foreground">
+                Add at least one so people know where to send your share.
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="rounded-lg bg-muted/70 px-3 py-2 text-xs text-muted-foreground">
+            Others will repay{" "}
+            <span className="font-medium text-foreground">
+              {paidBy?.name ?? "the payer"}
+            </span>{" "}
+            using their UPI or phone on People. They approve claims.
+          </div>
+        )}
 
         <div className="grid gap-2 rounded-lg border border-border p-3">
           <Label>How should this be shared?</Label>
           <div className="grid gap-2 sm:grid-cols-3">
-            {SPEND_TYPES.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setSpendType(option.value)}
-                aria-pressed={spendType === option.value}
-                className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${
-                  spendType === option.value
-                    ? "border-primary bg-primary/5 text-foreground"
-                    : "border-border text-muted-foreground hover:bg-muted/50"
-                }`}
-              >
-                <span className="font-medium text-foreground">
-                  {option.label}
-                </span>
-                <span className="mt-0.5 block text-xs">{option.hint}</span>
-              </button>
-            ))}
+            {SPEND_TYPES.map((option) => {
+              const tabDisabled =
+                option.value === "tab" && state.people.length < 2;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    if (tabDisabled) return;
+                    setSpendType(option.value);
+                  }}
+                  disabled={tabDisabled}
+                  aria-pressed={spendType === option.value}
+                  className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+                    spendType === option.value
+                      ? "border-primary bg-primary/5 text-foreground"
+                      : "border-border text-muted-foreground hover:bg-muted/50"
+                  } ${tabDisabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                >
+                  <span className="font-medium text-foreground">
+                    {option.label}
+                  </span>
+                  <span className="mt-0.5 block text-xs">
+                    {tabDisabled ? "Invite a friend first" : option.hint}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -343,11 +408,12 @@ function AddExpenseForm({
                     <span>
                       {person.name}
                       {person.id === state.currentUserId ? " · you" : ""}
+                      {person.id === paidById ? " · paid" : ""}
                     </span>
                   </span>
                   <Checkbox
                     checked={splitWith.includes(person.id)}
-                    disabled={person.id === state.currentUserId}
+                    disabled={person.id === paidById}
                     onCheckedChange={() => toggleSplit(person.id)}
                   />
                 </label>
@@ -363,13 +429,15 @@ function AddExpenseForm({
             {state.people.length === 1
               ? "you (invite a partner or friend to share the tab)"
               : `all ${state.people.length} members`}
-            . {formatClearBy(tabMonth)}, when paybacks are due.
+            . {formatClearBy(tabMonth)}, when paybacks are due.{" "}
+            {paidBy?.name ?? "The payer"} approves claims.
           </div>
         ) : shareMode === "open" ? (
           <div className="rounded-lg bg-muted/70 px-3 py-2 text-xs text-muted-foreground space-y-1">
             <p>
               Selected members each enter their own share. Amounts only count
-              for settlement after you or the group owner approve them.
+              for settlement after {paidBy?.name ?? "the payer"} or the group
+              owner approve them.
             </p>
             <p>
               After approval, they pay your UPI or phone (People), claim paid,
@@ -386,10 +454,7 @@ function AddExpenseForm({
         {preview && (
           <div className="rounded-lg bg-muted/70 px-3 py-2 text-xs text-muted-foreground">
             {preview.map((row) => (
-              <div
-                key={row.person?.id}
-                className="flex justify-between py-0.5"
-              >
+              <div key={row.person?.id} className="flex justify-between py-0.5">
                 <span>{row.person?.name}</span>
                 <span className="tabular-nums text-foreground">
                   {formatMoney(row.amountCents, state.currency)}

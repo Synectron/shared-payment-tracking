@@ -62,6 +62,7 @@ export function RemindersPanel({
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {reminder.expense.title}
+                      {reminder.expense.onTab ? " · Monthly tab" : ""}
                       {source ? ` · ${source.name}` : ""} ·{" "}
                       {reminder.daysOverdue}{" "}
                       {reminder.daysOverdue === 1 ? "day" : "days"} overdue
@@ -69,17 +70,19 @@ export function RemindersPanel({
                   </div>
                 </div>
                 <div className="flex gap-1.5">
-                  <Button
-                    size="xs"
-                    onClick={() =>
-                      onMarkPaid({
-                        expenseId: reminder.expense.id,
-                        personId: reminder.share.personId,
-                      })
-                    }
-                  >
-                    Claim paid
-                  </Button>
+                  {reminder.share.personId === state.currentUserId ? (
+                    <Button
+                      size="xs"
+                      onClick={() =>
+                        onMarkPaid({
+                          expenseId: reminder.expense.id,
+                          personId: reminder.share.personId,
+                        })
+                      }
+                    >
+                      Claim paid
+                    </Button>
+                  ) : null}
                   <Button
                     size="xs"
                     variant="outline"
@@ -89,8 +92,9 @@ export function RemindersPanel({
                           reminder.expense,
                           reminder.share,
                           state.people,
-                          state.sources
-                        )
+                          state.sources,
+                          state.currency,
+                        ),
                       )
                     }
                   >

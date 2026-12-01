@@ -5,36 +5,45 @@ import { ExpenseCard } from "@/components/expense-card";
 import { FlowTip } from "@/components/flow-tip";
 import { MonthPeriodPanel } from "@/components/month-period-panel";
 import { MonthlyTabPanel } from "@/components/monthly-tab-panel";
+import { MonthScopeProvider, useMonthScope } from "@/components/month-scope";
 import { useDialogs } from "@/components/dialogs-provider";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isExpenseSettled, isOverdue } from "@/lib/ledger";
 import { useLedger } from "@/lib/ledger-store";
-import { currentMonthKey, expenseInMonth } from "@/lib/month";
+import { expenseInMonth, formatMonthLabel } from "@/lib/month";
 
 type Filter = "all" | "month" | "tab" | "open" | "overdue" | "settled";
 
 export function ExpensesView() {
+  return (
+    <MonthScopeProvider>
+      <ExpensesViewInner />
+    </MonthScopeProvider>
+  );
+}
+
+function ExpensesViewInner() {
   const { state } = useLedger();
   const { requestMarkPaid, openAddExpense, openAddToTab } = useDialogs();
+  const { monthKey } = useMonthScope();
   const [filter, setFilter] = useState<Filter>("month");
-  const thisMonth = currentMonthKey();
 
   const items = useMemo(() => {
     const sorted = [...state.expenses].sort((a, b) =>
-      b.date.localeCompare(a.date)
+      b.date.localeCompare(a.date),
     );
     return sorted.filter((expense) => {
-      if (filter === "month") return expenseInMonth(expense, thisMonth);
+      if (filter === "month") return expenseInMonth(expense, monthKey);
       if (filter === "tab") {
-        return expense.onTab && expenseInMonth(expense, thisMonth);
+        return expense.onTab && expenseInMonth(expense, monthKey);
       }
       if (filter === "open") return !isExpenseSettled(expense);
       if (filter === "overdue") return isOverdue(expense);
       if (filter === "settled") return isExpenseSettled(expense);
       return true;
     });
-  }, [state.expenses, filter, thisMonth]);
+  }, [state.expenses, filter, monthKey]);
 
   return (
     <div className="space-y-5">
@@ -42,8 +51,9 @@ export function ExpensesView() {
         <div>
           <h1 className="font-heading text-3xl tracking-tight">Spends</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            One-off spends and the group&apos;s monthly tab. Settle open shares
-            before month end. Creators still approve claims.
+            One-off spends and the group&apos;s monthly tab. Tab spends clear by
+            month end; one-offs use their pay-back due date. Creators still
+            approve claims.
           </p>
         </div>
         <Button onClick={openAddExpense}>New spend</Button>
@@ -69,7 +79,7 @@ export function ExpensesView() {
         onValueChange={(value) => setFilter(value as Filter)}
       >
         <TabsList className="flex-wrap">
-          <TabsTrigger value="month">This month</TabsTrigger>
+          <TabsTrigger value="month">{formatMonthLabel(monthKey)}</TabsTrigger>
           <TabsTrigger value="tab">Monthly tab</TabsTrigger>
           <TabsTrigger value="all">All</TabsTrigger>
           <TabsTrigger value="open">Open</TabsTrigger>
@@ -83,9 +93,9 @@ export function ExpensesView() {
           <p className="font-medium">Nothing in this list</p>
           <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
             {filter === "month"
-              ? "No spends this month yet. Invite a friend, keep logging, settle before month end."
+              ? `No spends in ${formatMonthLabel(monthKey)} yet. Invite a friend, keep logging, settle before month end.`
               : filter === "tab"
-                ? "Nothing on this month's tab yet. Add shared running costs like groceries or rent."
+                ? `Nothing on the ${formatMonthLabel(monthKey)} tab yet. Add shared running costs like groceries or rent.`
                 : filter === "overdue"
                   ? "No overdue shares. Check Open if people still owe."
                   : filter === "settled"

@@ -3,8 +3,8 @@
  * Copyright (c) OpusKiln / Shubham Mishra. All rights reserved.
  * Do not copy, redistribute, or reuse outside OpusKiln products without permission.
  */
-import { expenseInMonth, type MonthKey } from "./month";
-import { daysBetween, todayIso } from "./money";
+import { expenseInMonth, todayInTz, type MonthKey } from "./month";
+import { daysBetween, formatMoney } from "./money";
 import type {
   Expense,
   LedgerState,
@@ -48,6 +48,42 @@ export function unpaidShares(expense: Expense): Share[] {
   );
 }
 
+/** Shares you can still submit a payment claim for (not awaiting approval). */
+export function claimableShares(expense: Expense): Share[] {
+  return expense.shares.filter(
+    (share) =>
+      share.status === "unpaid" &&
+      share.personId !== expense.paidById &&
+      share.amountCents > 0
+  );
+}
+
+export function pendingClaimShares(expense: Expense): Share[] {
+  return expense.shares.filter(
+    (share) =>
+      share.status === "pending" &&
+      share.personId !== expense.paidById &&
+      share.amountCents > 0
+  );
+}
+
+export function expenseStatusLabel(expense: Expense): string {
+  const shares = expense.shares.filter(
+    (share) => share.personId !== expense.paidById
+  );
+  if (shares.length === 0) return "Settled";
+  if (shares.every((share) => share.status === "paid")) return "Settled";
+  if (shares.some((share) => share.status === "open")) return "Awaiting shares";
+  if (shares.some((share) => share.status === "amount_pending")) {
+    return "Shares to approve";
+  }
+  if (shares.some((share) => share.status === "pending")) {
+    return "Claims pending";
+  }
+  if (shares.some((share) => share.status === "unpaid")) return "Open";
+  return "Open";
+}
+
 export function isShareFinalForSettlement(share: Share): boolean {
   return (
     share.status === "unpaid" ||
@@ -64,11 +100,11 @@ export function outstandingCents(expense: Expense): number {
   return unpaidShares(expense).reduce((sum, share) => sum + share.amountCents, 0);
 }
 
-export function isOverdue(expense: Expense, today = todayIso()): boolean {
+export function isOverdue(expense: Expense, today = todayInTz()): boolean {
   return !isExpenseSettled(expense) && expense.dueDate < today;
 }
 
-export function isDueSoon(expense: Expense, today = todayIso()): boolean {
+export function isDueSoon(expense: Expense, today = todayInTz()): boolean {
   if (isExpenseSettled(expense) || isOverdue(expense, today)) return false;
   const days = daysBetween(today, expense.dueDate);
   return days >= 0 && days <= 2;
@@ -76,7 +112,7 @@ export function isDueSoon(expense: Expense, today = todayIso()): boolean {
 
 export function getReminders(
   state: LedgerState,
-  today = todayIso()
+  today = todayInTz()
 ): Reminder[] {
   const reminders: Reminder[] = [];
   for (const expense of state.expenses) {
@@ -205,12 +241,13 @@ export function nudgeText(
   expense: Expense,
   share: Share,
   people: Person[],
-  sources: PaymentSource[]
+  sources: PaymentSource[],
+  currency = "INR"
 ): string {
   const debtor = personById(people, share.personId)?.name ?? "Friend";
   const creditor = personById(people, expense.paidById)?.name ?? "them";
   const source = sourceById(sources, expense.sourceId)?.name;
-  const amount = `$${(share.amountCents / 100).toFixed(2)}`;
+  const amount = formatMoney(share.amountCents, currency);
   const wentOn = source ? ` It went on ${source}.` : "";
   return `Hey ${debtor}: ${amount} for ${expense.title} is still unpaid.${wentOn} It's owed to ${creditor}. Due ${expense.dueDate}.`;
 }

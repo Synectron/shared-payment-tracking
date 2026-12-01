@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,24 +9,20 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useDialogs } from "@/components/dialogs-provider";
+import { useMonthScope } from "@/components/month-scope";
 import { ledgerForTab, personById, tabBalancesForPerson } from "@/lib/ledger";
 import { useLedger } from "@/lib/ledger-store";
 import { formatMoney } from "@/lib/money";
 import {
-  currentMonthKey,
   formatMonthLabel,
-  isCurrentMonth,
   settleCountdownLabel,
-  shiftMonth,
-  type MonthKey,
 } from "@/lib/month";
 
 export function MonthlyTabPanel() {
   const { state } = useLedger();
   const { requestSettle, openAddToTab } = useDialogs();
-  const active = currentMonthKey();
-  const [monthKey, setMonthKey] = useState<MonthKey>(active);
-  const viewingCurrent = isCurrentMonth(monthKey, active);
+  const { monthKey, viewingCurrent, goPrev, goNext, activeMonth } =
+    useMonthScope();
 
   const tabSpends = ledgerForTab(state, monthKey).expenses;
   const tabTotal = tabSpends.reduce((sum, e) => sum + e.amountCents, 0);
@@ -39,19 +34,13 @@ export function MonthlyTabPanel() {
   const youOwePairs = yourPairs.filter(
     (pair) => pair.fromId === state.currentUserId
   );
-
-  function goNext() {
-    const next = shiftMonth(monthKey, 1);
-    if (next <= active) setMonthKey(next);
-  }
-
-  function clearTab() {
-    if (youOwePairs.length === 0) return;
-    const top = [...youOwePairs].sort(
-      (a, b) => b.amountCents - a.amountCents
-    )[0];
-    requestSettle(top.toId, monthKey, true);
-  }
+  const topCreditor =
+    youOwePairs.length > 0
+      ? [...youOwePairs].sort((a, b) => b.amountCents - a.amountCents)[0]
+      : null;
+  const topCreditorName = topCreditor
+    ? personById(state.people, topCreditor.toId)?.name
+    : null;
 
   return (
     <Card>
@@ -72,7 +61,7 @@ export function MonthlyTabPanel() {
               type="button"
               size="xs"
               variant="outline"
-              onClick={() => setMonthKey((current) => shiftMonth(current, -1))}
+              onClick={goPrev}
               aria-label="Previous month"
             >
               ←
@@ -82,7 +71,7 @@ export function MonthlyTabPanel() {
               size="xs"
               variant="outline"
               onClick={goNext}
-              disabled={monthKey >= active}
+              disabled={monthKey >= activeMonth}
               aria-label="Next month"
             >
               →
@@ -143,7 +132,7 @@ export function MonthlyTabPanel() {
                       variant="outline"
                       onClick={() => requestSettle(pair.toId, monthKey, true)}
                     >
-                      Clear
+                      Clear with {to?.name}
                     </Button>
                   ) : null}
                 </li>
@@ -156,7 +145,7 @@ export function MonthlyTabPanel() {
               ? viewingCurrent
                 ? "Nothing on the tab yet. Add groceries, rent or anything the whole group shares."
                 : "Nothing was on the tab this month."
-              : "This month's tab is even. Nothing left to clear."}
+              : "You’re even on the tab. Others may still owe each other."}
           </p>
         )}
 
@@ -166,8 +155,14 @@ export function MonthlyTabPanel() {
               Add to tab
             </Button>
           ) : null}
-          {youOwePairs.length > 0 ? (
-            <Button onClick={clearTab}>Clear tab</Button>
+          {topCreditor ? (
+            <Button
+              onClick={() => requestSettle(topCreditor.toId, monthKey, true)}
+            >
+              {youOwePairs.length > 1
+                ? `Clear with ${topCreditorName}`
+                : `Clear tab with ${topCreditorName}`}
+            </Button>
           ) : null}
         </div>
       </CardContent>

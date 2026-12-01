@@ -6,13 +6,15 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { personById } from "@/lib/ledger";
 import { useLedger } from "@/lib/ledger-store";
 import { formatMoney } from "@/lib/money";
+import { currentMonthKey } from "@/lib/month";
 
 export function BalanceCards({
   onSettle,
 }: {
-  onSettle: (otherId: string) => void;
+  onSettle: (otherId: string, monthKey?: string, tabOnly?: boolean) => void;
 }) {
   const { you, currentUser, state } = useLedger();
+  const thisMonth = currentMonthKey();
 
   return (
     <div className="grid gap-3 sm:grid-cols-3">
@@ -67,11 +69,7 @@ export function BalanceCards({
               {you.pairs.map((pair) => {
                 const from = personById(state.people, pair.fromId);
                 const to = personById(state.people, pair.toId);
-                const involvesYou =
-                  pair.fromId === state.currentUserId ||
-                  pair.toId === state.currentUserId;
-                const otherId =
-                  pair.fromId === state.currentUserId ? pair.toId : pair.fromId;
+                const youOweThis = pair.fromId === state.currentUserId;
                 return (
                   <li
                     key={`${pair.fromId}-${pair.toId}`}
@@ -90,11 +88,15 @@ export function BalanceCards({
                         </span>
                       </p>
                     </div>
-                    {involvesYou && (
-                      <Button size="xs" variant="outline" onClick={() => onSettle(otherId)}>
-                        Settle with {personById(state.people, otherId)?.name}
+                    {youOweThis ? (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => onSettle(pair.toId, thisMonth)}
+                      >
+                        Settle with {to?.name}
                       </Button>
-                    )}
+                    ) : null}
                   </li>
                 );
               })}

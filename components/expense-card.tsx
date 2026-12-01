@@ -9,13 +9,20 @@ import { Input } from "@/components/ui/input";
 import { FlowTip } from "@/components/flow-tip";
 import { PersonAvatar } from "@/components/person-avatar";
 import {
+  expenseStatusLabel,
   isDueSoon,
   isOverdue,
   nudgeText,
   personById,
   sourceById,
 } from "@/lib/ledger";
-import { formatDisplayDate, formatMoney, parseMoneyToCents, relativeDueLabel } from "@/lib/money";
+import {
+  formatDisplayDate,
+  formatMoney,
+  parseMoneyToCents,
+  relativeDueLabel,
+} from "@/lib/money";
+import { todayInTz } from "@/lib/month";
 import type { Expense, Person, PaymentSource } from "@/lib/types";
 import type { PaidTarget } from "@/components/mark-paid-dialog";
 import { Spinner } from "@/components/spinner";
@@ -62,7 +69,13 @@ export function ExpenseCard({
   async function copyNudge(personId: string) {
     const share = expense.shares.find((item) => item.personId === personId);
     if (!share) return;
-    const text = nudgeText(expense, share, people, sources);
+    const text = nudgeText(
+      expense,
+      share,
+      people,
+      sources,
+      state.currency
+    );
     await navigator.clipboard.writeText(text);
   }
 
@@ -101,7 +114,10 @@ export function ExpenseCard({
               {expense.title}
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {formatDisplayDate(expense.date)} · {relativeDueLabel(expense.dueDate)}
+              {formatDisplayDate(expense.date)} ·{" "}
+              {expense.onTab
+                ? `Clear by ${formatDisplayDate(expense.dueDate)}`
+                : relativeDueLabel(expense.dueDate, todayInTz())}
             </p>
           </div>
           <div className="text-right">
@@ -112,23 +128,15 @@ export function ExpenseCard({
               <Badge variant="destructive">Overdue</Badge>
             ) : dueSoon ? (
               <Badge variant="outline">Due soon</Badge>
-            ) : isOpenBill &&
-              expense.shares.some(
-                (s) => s.status === "open" || s.status === "amount_pending"
-              ) ? (
-              <Badge variant="outline">Shares open</Badge>
             ) : (
-              <Badge variant="secondary">
-                {expense.shares.every(
-                  (share) =>
-                    share.status === "paid" ||
-                    share.personId === expense.paidById ||
-                    share.status === "open"
-                )
-                  ? expense.shares.some((s) => s.status === "open")
-                    ? "Awaiting shares"
-                    : "Settled"
-                  : "Open"}
+              <Badge
+                variant={
+                  expenseStatusLabel(expense) === "Settled"
+                    ? "secondary"
+                    : "outline"
+                }
+              >
+                {expenseStatusLabel(expense)}
               </Badge>
             )}
           </div>
@@ -336,7 +344,8 @@ export function ExpenseCard({
                     )
                   ) : (
                     <>
-                      {!isPayer && (
+                      {!isPayer &&
+                      share.personId === state.currentUserId ? (
                         <Button
                           size="xs"
                           onClick={() =>
@@ -348,8 +357,9 @@ export function ExpenseCard({
                         >
                           Claim paid
                         </Button>
-                      )}
-                      {!isPayer && (
+                      ) : null}
+                      {!isPayer &&
+                      share.personId !== state.currentUserId ? (
                         <Button
                           variant="outline"
                           size="xs"
@@ -358,7 +368,7 @@ export function ExpenseCard({
                           <CopyIcon />
                           Nudge
                         </Button>
-                      )}
+                      ) : null}
                     </>
                   )}
                 </div>

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useDialogs } from "@/components/dialogs-provider";
+import { useMonthScope } from "@/components/month-scope";
 import {
   monthBalancesForPerson,
   monthSpendTotal,
@@ -17,52 +17,30 @@ import {
 } from "@/lib/ledger";
 import { useLedger } from "@/lib/ledger-store";
 import { formatMoney } from "@/lib/money";
-import {
-  currentMonthKey,
-  formatMonthLabel,
-  isCurrentMonth,
-  settleCountdownLabel,
-  shiftMonth,
-  type MonthKey,
-} from "@/lib/month";
+import { formatMonthLabel, settleCountdownLabel } from "@/lib/month";
 
 export function MonthPeriodPanel() {
   const { state } = useLedger();
   const { requestSettle } = useDialogs();
-  const active = currentMonthKey();
-  const [monthKey, setMonthKey] = useState<MonthKey>(active);
-  const viewingCurrent = isCurrentMonth(monthKey, active);
+  const { monthKey, viewingCurrent, goPrev, goNext, activeMonth } =
+    useMonthScope();
 
   const totalSpent = monthSpendTotal(state, monthKey);
-  const balances = monthBalancesForPerson(
-    state,
-    monthKey,
-    state.currentUserId
-  );
+  const balances = monthBalancesForPerson(state, monthKey, state.currentUserId);
   const yourPairs = balances.pairs.filter(
     (pair) =>
-      pair.fromId === state.currentUserId || pair.toId === state.currentUserId
+      pair.fromId === state.currentUserId || pair.toId === state.currentUserId,
   );
   const youOwePairs = yourPairs.filter(
-    (pair) => pair.fromId === state.currentUserId
+    (pair) => pair.fromId === state.currentUserId,
   );
-
-  function goPrev() {
-    setMonthKey((current) => shiftMonth(current, -1));
-  }
-
-  function goNext() {
-    const next = shiftMonth(monthKey, 1);
-    if (next <= active) setMonthKey(next);
-  }
-
-  function settleMonth() {
-    if (youOwePairs.length === 0) return;
-    const top = [...youOwePairs].sort(
-      (a, b) => b.amountCents - a.amountCents
-    )[0];
-    requestSettle(top.toId, monthKey);
-  }
+  const topCreditor =
+    youOwePairs.length > 0
+      ? [...youOwePairs].sort((a, b) => b.amountCents - a.amountCents)[0]
+      : null;
+  const topCreditorName = topCreditor
+    ? personById(state.people, topCreditor.toId)?.name
+    : null;
 
   return (
     <Card>
@@ -75,7 +53,7 @@ export function MonthPeriodPanel() {
             <CardDescription className="mt-1">
               {viewingCurrent
                 ? "Everything logged this month, tab included. Settle before the month ends."
-                : "Past month, summary only. Open shares still settle the usual way."}
+                : "Past month summary. You can still settle leftover open shares."}
             </CardDescription>
           </div>
           <div className="flex items-center gap-1">
@@ -93,7 +71,7 @@ export function MonthPeriodPanel() {
               size="xs"
               variant="outline"
               onClick={goNext}
-              disabled={monthKey >= active}
+              disabled={monthKey >= activeMonth}
               aria-label="Next month"
             >
               →
@@ -109,9 +87,7 @@ export function MonthPeriodPanel() {
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <p className="text-xs text-muted-foreground">
-              Total spent
-            </p>
+            <p className="text-xs text-muted-foreground">Total spent</p>
             <p className="font-heading text-lg tabular-nums">
               {formatMoney(totalSpent, state.currency)}
             </p>
@@ -147,13 +123,13 @@ export function MonthPeriodPanel() {
                       {formatMoney(pair.amountCents, state.currency)}
                     </span>
                   </span>
-                  {viewingCurrent && pair.fromId === state.currentUserId ? (
+                  {pair.fromId === state.currentUserId ? (
                     <Button
                       size="xs"
                       variant="outline"
                       onClick={() => requestSettle(pair.toId, monthKey)}
                     >
-                      Settle
+                      Settle with {to?.name}
                     </Button>
                   ) : null}
                 </li>
@@ -166,13 +142,18 @@ export function MonthPeriodPanel() {
               ? viewingCurrent
                 ? "No spends this month yet. Invite a friend on People, log what you pay, and settle before month end."
                 : "No spends logged this month."
-              : "This month’s shares are even. Nothing left to settle."}
+              : "You’re even for this month. Others may still owe each other."}
           </p>
         )}
 
-        {viewingCurrent && youOwePairs.length > 0 ? (
-          <Button onClick={settleMonth} className="w-full sm:w-auto">
-            Settle this month
+        {topCreditor ? (
+          <Button
+            onClick={() => requestSettle(topCreditor.toId, monthKey)}
+            className="w-full sm:w-auto"
+          >
+            {youOwePairs.length > 1
+              ? `Settle with ${topCreditorName}`
+              : `Settle ${formatMonthLabel(monthKey)} with ${topCreditorName}`}
           </Button>
         ) : null}
       </CardContent>

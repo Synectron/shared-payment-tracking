@@ -1,3 +1,5 @@
+import { todayInTz } from "@/lib/month";
+
 export const SUPPORTED_CURRENCIES = [
   { code: "INR", label: "INR — Indian Rupee", locale: "en-IN" },
   { code: "USD", label: "USD — US Dollar", locale: "en-US" },
@@ -61,14 +63,14 @@ export function splitEvenly(totalCents: number, count: number): number[] {
 }
 
 export function isoDate(offsetDays = 0): string {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + offsetDays);
+  const [year, month, day] = todayInTz().split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  date.setUTCDate(date.getUTCDate() + offsetDays);
   return date.toISOString().slice(0, 10);
 }
 
 export function todayIso(): string {
-  return isoDate(0);
+  return todayInTz();
 }
 
 export function formatDisplayDate(iso: string): string {

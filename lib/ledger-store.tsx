@@ -25,11 +25,7 @@ import {
   deleteGroup as deleteGroupAction,
 } from "@/lib/actions";
 import { createClient } from "@/lib/supabase/client";
-import {
-  balancesForPerson,
-  getReminders,
-  netBalances,
-} from "@/lib/ledger";
+import { balancesForPerson, getReminders, netBalances } from "@/lib/ledger";
 import type {
   LedgerState,
   PaymentSource,
@@ -44,6 +40,7 @@ type AddExpenseInput = {
   date: string;
   dueDate: string;
   notes?: string;
+  paidById?: string;
   splitWith: string[];
   billFiles?: File[];
   shareMode?: ShareMode;
@@ -72,22 +69,22 @@ type LedgerContextValue = {
   rejectClaim: (expenseId: string, personId: string) => Promise<string | null>;
   declareShareAmount: (
     expenseId: string,
-    amountCents: number
+    amountCents: number,
   ) => Promise<string | null>;
   approveShareAmount: (
     expenseId: string,
-    personId: string
+    personId: string,
   ) => Promise<string | null>;
   rejectShareAmount: (
     expenseId: string,
-    personId: string
+    personId: string,
   ) => Promise<string | null>;
   settleWith: (
     otherId: string,
     method: RepayMethod,
     monthKey?: string,
-    tabOnly?: boolean
-  ) => Promise<number>;
+    tabOnly?: boolean,
+  ) => Promise<{ count: number; error?: string }>;
   regenerateInviteCode: () => Promise<string | null>;
   sendInviteEmail: (email: string) => Promise<string | null>;
   deleteGroup: () => Promise<string | null>;
@@ -131,7 +128,7 @@ export function LedgerProvider({
       refresh();
       return null;
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const addExpense = useCallback(
@@ -149,7 +146,7 @@ export function LedgerProvider({
               upsert: false,
             });
             return { path, error };
-          })
+          }),
         );
         const failed = results.find((result) => result.error);
         if (failed) {
@@ -168,6 +165,7 @@ export function LedgerProvider({
         date: input.date,
         dueDate: input.dueDate,
         notes: input.notes,
+        paidById: input.paidById,
         splitWith: input.splitWith,
         billPaths,
         shareMode: input.shareMode,
@@ -177,7 +175,7 @@ export function LedgerProvider({
       refresh();
       return null;
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const claimPaid = useCallback(
@@ -191,7 +189,7 @@ export function LedgerProvider({
       refresh();
       return null;
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const approveClaim = useCallback(
@@ -204,7 +202,7 @@ export function LedgerProvider({
       refresh();
       return null;
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const rejectClaim = useCallback(
@@ -217,7 +215,7 @@ export function LedgerProvider({
       refresh();
       return null;
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const declareShareAmount = useCallback(
@@ -230,7 +228,7 @@ export function LedgerProvider({
       refresh();
       return null;
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const approveShareAmount = useCallback(
@@ -243,7 +241,7 @@ export function LedgerProvider({
       refresh();
       return null;
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const rejectShareAmount = useCallback(
@@ -256,7 +254,7 @@ export function LedgerProvider({
       refresh();
       return null;
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const settleWith = useCallback(
@@ -264,19 +262,27 @@ export function LedgerProvider({
       otherId: string,
       method: RepayMethod,
       monthKey?: string,
-      tabOnly?: boolean
+      tabOnly?: boolean,
     ) => {
-      const result = await claimSettleAction(
-        state.groupId,
-        otherId,
-        method,
-        monthKey,
-        tabOnly
-      );
-      refresh();
-      return result.count ?? 0;
+      try {
+        const result = await claimSettleAction(
+          state.groupId,
+          otherId,
+          method,
+          monthKey,
+          tabOnly,
+        );
+        refresh();
+        return { count: result.count ?? 0 };
+      } catch (err) {
+        return {
+          count: 0,
+          error:
+            err instanceof Error ? err.message : "Could not submit claims.",
+        };
+      }
     },
-    [state.groupId, refresh]
+    [state.groupId, refresh],
   );
 
   const regenerateInviteCode = useCallback(async () => {
@@ -285,7 +291,7 @@ export function LedgerProvider({
     if (result.inviteCode) {
       setState((current) => ({ ...current, inviteCode: result.inviteCode! }));
       setLink(
-        `${window.location.origin}/join/${state.groupId}/${result.inviteCode}`
+        `${window.location.origin}/join/${state.groupId}/${result.inviteCode}`,
       );
     }
     refresh();
@@ -298,7 +304,7 @@ export function LedgerProvider({
       if (result.error) return result.error;
       return null;
     },
-    [state.groupId]
+    [state.groupId],
   );
 
   const deleteGroup = useCallback(async () => {
@@ -309,7 +315,7 @@ export function LedgerProvider({
 
   const value = useMemo<LedgerContextValue>(() => {
     const currentUser = state.people.find(
-      (person) => person.id === state.currentUserId
+      (person) => person.id === state.currentUserId,
     );
     return {
       ready: true,

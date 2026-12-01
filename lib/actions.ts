@@ -18,7 +18,7 @@ import {
 } from "@/lib/email";
 import { DEFAULT_CURRENCY, isSupportedCurrency } from "@/lib/money";
 import { getInviteLink, parseInviteInput, siteOrigin } from "@/lib/site";
-import { monthKeyFromIso, monthRange } from "@/lib/month";
+import { monthKeyFromIso, monthRange, todayInTz } from "@/lib/month";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -561,6 +561,8 @@ export async function addExpense(
     date: string;
     dueDate: string;
     usedById?: string;
+    /** Who actually paid — they approve paybacks. Defaults to the logger. */
+    paidById?: string;
     notes?: string;
     splitWith: string[];
     billPaths?: string[];
@@ -571,9 +573,21 @@ export async function addExpense(
   },
 ) {
   const { supabase, user } = await requireUser();
-  // Creator of the spend is always the receiver / approver
-  const paidById = user.id;
   const onTab = Boolean(input.onTab);
+
+  const { data: members } = await supabase
+    .from("group_members")
+    .select("user_id")
+    .eq("group_id", groupId);
+  const memberIds = (members ?? []).map((m) => m.user_id as string);
+  if (!memberIds.includes(user.id)) {
+    return { error: "Not a member of this group." };
+  }
+
+  const paidById = input.paidById?.trim() || user.id;
+  if (!memberIds.includes(paidById)) {
+    return { error: "Pick who paid from the group members." };
+  }
 
   const shareMode = onTab || input.shareMode !== "open" ? "assigned" : "open";
   const dueDate = onTab
@@ -581,11 +595,6 @@ export async function addExpense(
     : input.dueDate;
   let splitWith = input.splitWith.filter(Boolean);
   if (onTab) {
-    const { data: members } = await supabase
-      .from("group_members")
-      .select("user_id")
-      .eq("group_id", groupId);
-    const memberIds = (members ?? []).map((m) => m.user_id as string);
     splitWith = memberIds.length > 0 ? memberIds : [paidById];
   }
   if (!splitWith.includes(paidById)) {
@@ -603,7 +612,7 @@ export async function addExpense(
       date: input.date,
       due_date: dueDate,
       paid_by_id: paidById,
-      created_by: paidById,
+      created_by: user.id,
       used_by_id: input.usedById ?? paidById,
       notes: input.notes?.trim() || null,
       bill_paths: input.billPaths ?? [],
@@ -618,8 +627,8 @@ export async function addExpense(
   let shares: Array<Record<string, unknown>>;
 
   if (shareMode === "open") {
-    // Placeholders: members (and creator) declare their own amounts later.
-    // Creator can optionally mark their personal share as paid when declared+approved.
+    // Placeholders: members declare their own amounts later.
+    // The person who paid is already covered.
     shares = splitWith.map((personId) => {
       const isPayer = personId === paidById;
       return {
@@ -840,6 +849,10 @@ export async function claimPayment(
 ) {
   const { supabase, user } = await requireUser();
 
+  if (input.personId !== user.id) {
+    return { error: "You can only claim payment for your own share." };
+  }
+
   const { data: share, error: shareError } = await supabase
     .from("shares")
     .select("id, status")
@@ -903,7 +916,7 @@ export async function approveClaim(
     return { error: "No pending claim to approve." };
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInTz();
 
   await supabase
     .from("payment_claims")
