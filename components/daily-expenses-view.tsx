@@ -30,7 +30,12 @@ import {
   parseMoneyToCents,
 } from "@/lib/money";
 import { PersonAvatar } from "@/components/person-avatar";
-import { todayInTz } from "@/lib/month";
+import {
+  expenseInMonth,
+  formatMonthLabel,
+  monthKeyFromIso,
+  todayInTz,
+} from "@/lib/month";
 import type { DailyBudgetState, DailyExpense, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -61,8 +66,9 @@ export function DailyExpensesView({
 
   const budgetCents = initial.budgetCents;
   const today = todayInTz();
+  const selectedMonth = monthKeyFromIso(selectedDate);
 
-  const spentOnSelected = useMemo(
+  const spentToday = useMemo(
     () =>
       initial.expenses
         .filter((expense) => expense.date === selectedDate)
@@ -70,7 +76,15 @@ export function DailyExpensesView({
     [initial.expenses, selectedDate],
   );
 
-  const remaining = budgetCents == null ? null : budgetCents - spentOnSelected;
+  const spentThisMonth = useMemo(
+    () =>
+      initial.expenses
+        .filter((expense) => expenseInMonth(expense, selectedMonth))
+        .reduce((sum, expense) => sum + expense.amountCents, 0),
+    [initial.expenses, selectedMonth],
+  );
+
+  const remaining = budgetCents == null ? null : budgetCents - spentThisMonth;
 
   const dayExpenses = useMemo(
     () =>
@@ -102,13 +116,13 @@ export function DailyExpensesView({
             Daily expenses
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Shared group tracker — one daily budget, everyone can log spends and
-            bills. No splits; just what the group spent today.
+            Shared group tracker — monthly budget, daily spend log. Everyone can
+            add items and bills; no splits.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setBudgetOpen(true)}>
-            {budgetCents == null ? "Set budget" : "Edit budget"}
+            {budgetCents == null ? "Set monthly budget" : "Edit budget"}
           </Button>
           <Button
             onClick={() => setAddOpen(true)}
@@ -124,7 +138,7 @@ export function DailyExpensesView({
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div>
             <CardTitle className="text-sm text-muted-foreground">
-              {selectedDate === today ? "Today's budget" : "Day budget"}
+              {formatMonthLabel(selectedMonth)} budget
             </CardTitle>
             <p className="mt-1 font-heading text-2xl tabular-nums">
               {budgetCents == null
@@ -142,14 +156,20 @@ export function DailyExpensesView({
         <CardContent className="space-y-3">
           {budgetCents == null ? (
             <p className="text-sm text-muted-foreground">
-              Set a daily budget first. New expenses will count against it.
+              Set a monthly budget first. Daily expenses count against it.
             </p>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-4">
                 <Stat
-                  label="Spent"
-                  value={formatMoney(spentOnSelected, currency)}
+                  label="Spent this month"
+                  value={formatMoney(spentThisMonth, currency)}
+                />
+                <Stat
+                  label={
+                    selectedDate === today ? "Spent today" : "Spent this day"
+                  }
+                  value={formatMoney(spentToday, currency)}
                 />
                 <Stat
                   label="Remaining"
@@ -166,7 +186,7 @@ export function DailyExpensesView({
                   label="Used"
                   value={`${Math.min(
                     100,
-                    Math.round((spentOnSelected / budgetCents) * 100),
+                    Math.round((spentThisMonth / budgetCents) * 100),
                   )}%`}
                 />
               </div>
@@ -179,7 +199,7 @@ export function DailyExpensesView({
                   style={{
                     width: `${Math.min(
                       100,
-                      Math.round((spentOnSelected / budgetCents) * 100),
+                      Math.round((spentThisMonth / budgetCents) * 100),
                     )}%`,
                   }}
                 />
@@ -216,10 +236,10 @@ export function DailyExpensesView({
 
         {budgetCents == null ? (
           <div className="rounded-xl border border-dashed px-4 py-10 text-center space-y-2">
-            <p className="font-medium">Set a daily budget to start</p>
+            <p className="font-medium">Set a monthly budget to start</p>
             <p className="text-sm text-muted-foreground">
-              Pick a shared daily budget for the group, then anyone can log
-              spends and bills against it.
+              Pick a shared monthly budget for the group, then anyone can log
+              daily spends and bills against it.
             </p>
             <Button size="sm" onClick={() => setBudgetOpen(true)}>
               Set budget
@@ -403,10 +423,10 @@ function SetBudgetDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Group daily budget</DialogTitle>
+          <DialogTitle>Group monthly budget</DialogTitle>
           <DialogDescription>
-            Shared allowance for the whole group each day. Anyone&apos;s logged
-            spends reduce what&apos;s left.
+            Shared allowance for the whole group each month. Daily spends from
+            anyone reduce what&apos;s left.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
@@ -634,12 +654,12 @@ function AddDailyExpenseForm({
       <DialogHeader>
         <DialogTitle>Add daily expense</DialogTitle>
         <DialogDescription>
-          Log a spend on the group&apos;s shared daily tracker. Optionally break
-          it into items and upload the bill.
+          Log a day&apos;s spend on the group tracker. Optionally break it into
+          items and upload the bill.
           {remainingCents != null ? (
             <>
               {" "}
-              Remaining for this day:{" "}
+              Remaining this month:{" "}
               <span className="font-medium text-foreground">
                 {formatMoney(remainingCents, currency)}
               </span>
